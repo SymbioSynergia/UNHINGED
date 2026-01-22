@@ -104,7 +104,7 @@ class UnhingedAPITester:
     def test_login(self):
         """Test user login with existing credentials"""
         # First register a user for login test
-        test_email = f"login_test_{uuid.uuid4().hex[:8]}@unhinged.test"
+        test_email = f"login_test_{uuid.uuid4().hex[:8]}@example.com"
         register_data = {
             "name": "Login Test User",
             "email": test_email,
