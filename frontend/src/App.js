@@ -4,6 +4,9 @@ import axios from "axios";
 import { Toaster } from "./components/ui/sonner";
 import { toast } from "sonner";
 
+// Contexts
+import { LanguageProvider } from "./contexts/LanguageContext";
+
 // Pages
 import Landing from "./pages/Landing";
 import Login from "./pages/Login";
