@@ -4,12 +4,15 @@ import axios from "axios";
 import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../components/ui/dialog";
-import { AlertTriangle, X, Heart, Flag, MapPin, Sparkles, MessageCircle, Loader2, RefreshCw, Users, Settings } from "lucide-react";
+import { Flame, X, Heart, Flag, MapPin, Sparkles, MessageCircle, Loader2, RefreshCw, Users, Settings, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { API } from "../App";
+import { useLanguage } from "../contexts/LanguageContext";
+import { LanguageSwitcher } from "../components/LanguageSwitcher";
 
 const Discover = ({ user, token }) => {
   const navigate = useNavigate();
+  const { t } = useLanguage();
   const [profiles, setProfiles] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -17,6 +20,7 @@ const Discover = ({ user, token }) => {
   const [matchModal, setMatchModal] = useState(null);
   const [compatibilityLoading, setCompatibilityLoading] = useState(false);
   const [compatibility, setCompatibility] = useState(null);
+  const [showExplanation, setShowExplanation] = useState(false);
 
   const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
@@ -52,10 +56,12 @@ const Discover = ({ user, token }) => {
 
       if (response.data.match_created) {
         setMatchModal(response.data.match);
-        toast.success("IT'S A MATCH! Two disasters, one chaos.");
+        toast.success(t('discovery.its-match'));
       }
 
       setCurrentIndex(prev => prev + 1);
+      setCompatibility(null);
+      setShowExplanation(false);
     } catch (error) {
       toast.error("Swipe failed. The universe intervened.");
     } finally {
@@ -72,6 +78,7 @@ const Discover = ({ user, token }) => {
         { headers }
       );
       setCompatibility(response.data.analysis);
+      setShowExplanation(true);
     } catch (error) {
       toast.error("AI is also confused by this chaos");
     } finally {
@@ -82,29 +89,31 @@ const Discover = ({ user, token }) => {
   const currentProfile = profiles[currentIndex];
 
   return (
-    <div className="min-h-screen bg-[hsl(var(--background))] text-[hsl(var(--foreground))]">
+    <div className="min-h-screen bg-gray-50">
+      <LanguageSwitcher />
+      
       {/* Navigation */}
-      <nav className="border-b border-[hsl(var(--border))] bg-white/80 backdrop-blur">
+      <nav className="sticky top-0 z-40 bg-gradient-to-r from-purple-600 to-pink-600 shadow-lg">
         <div className="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center">
           <div className="flex items-center gap-2 cursor-pointer" onClick={() => navigate("/discover")}>
-            <AlertTriangle className="w-6 h-6 text-purple-500" />
-            <span className="text-xl font-bold text-slate-900">UNHINGED</span>
+            <Flame className="w-7 h-7 text-white" />
+            <span className="text-xl font-bold text-white">UNHINGED</span>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2">
             <Button
               variant="ghost"
               size="icon"
               onClick={() => navigate("/matches")}
-              className="text-slate-600 hover:text-purple-500 hover:bg-purple-50 relative"
+              className="text-white hover:bg-white/20 relative"
               data-testid="nav-matches-btn"
             >
-              <Users className="w-6 h-6" />
+              <Heart className="w-6 h-6" />
             </Button>
             <Button
               variant="ghost"
               size="icon"
               onClick={() => navigate("/settings")}
-              className="text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+              className="text-white hover:bg-white/20"
               data-testid="nav-settings-btn"
             >
               <Settings className="w-6 h-6" />
@@ -117,31 +126,31 @@ const Discover = ({ user, token }) => {
       <div className="max-w-lg mx-auto px-4 py-8">
         {loading ? (
           <div className="flex flex-col items-center justify-center h-[60vh]">
-            <Loader2 className="w-12 h-12 text-purple-500 animate-spin mb-4" />
-            <p className="text-slate-500 font-mono">Finding people who match your flavor of chaos...</p>
+            <Loader2 className="w-12 h-12 text-purple-600 animate-spin mb-4" />
+            <p className="text-gray-600 font-mono">{t('common.loading')}</p>
           </div>
         ) : profiles.length === 0 || currentIndex >= profiles.length ? (
           <div className="flex flex-col items-center justify-center h-[60vh] text-center">
-            <Flag className="w-16 h-16 text-purple-400 mb-4" />
-            <h2 className="text-2xl font-bold mb-2 text-slate-900">You&apos;re all caught up</h2>
-            <p className="text-slate-500 font-mono mb-6">
-              You&apos;ve seen everyone for now. Check back soon for more beautifully flawed humans.
+            <Flag className="w-20 h-20 text-purple-300 mb-4" />
+            <h2 className="text-2xl font-bold mb-2 text-gray-900">{t('discovery.no-profiles')}</h2>
+            <p className="text-gray-600 font-mono mb-6">
+              {t('discovery.check-later')}
             </p>
             <Button
               onClick={fetchProfiles}
-              className="btn-soft bg-purple-500 text-white px-6 py-2 text-sm font-semibold"
+              className="bg-gradient-to-r from-purple-600 to-pink-600 text-white px-6 py-3 rounded-full font-semibold"
               data-testid="refresh-profiles-btn"
             >
               <RefreshCw className="w-5 h-5 mr-2" />
-              REFRESH
+              {t('discovery.refresh')}
             </Button>
           </div>
         ) : currentProfile && (
           <>
             {/* Profile Card */}
-            <div className="card-soft overflow-hidden" data-testid="profile-card">
+            <div className="bg-white rounded-2xl shadow-2xl overflow-hidden" data-testid="profile-card">
               {/* Photo */}
-              <div className="relative aspect-[3/4] bg-[#1a1a1a]">
+              <div className="relative h-96">
                 {currentProfile.photos && currentProfile.photos.length > 0 ? (
                   <img
                     src={currentProfile.photos[0]}
@@ -149,13 +158,22 @@ const Discover = ({ user, token }) => {
                     className="w-full h-full object-cover"
                   />
                 ) : (
-                  <div className="w-full h-full flex items-center justify-center">
-                    <Flag className="w-20 h-20 text-white/20" />
+                  <div className="w-full h-full bg-gradient-to-br from-purple-200 to-pink-200 flex items-center justify-center">
+                    <Flag className="w-20 h-20 text-purple-400" />
                   </div>
                 )}
                 
+                {/* Compatibility Badge */}
+                {typeof currentProfile.match_score === "number" && (
+                  <div className="absolute top-4 right-4 bg-white/90 backdrop-blur px-3 py-1 rounded-full">
+                    <span className="font-bold text-purple-600">
+                      {currentProfile.match_score >= 8 ? "🔥 High" : currentProfile.match_score >= 4 ? "✨ Medium" : "👀 Low"} {t('discovery.match')}
+                    </span>
+                  </div>
+                )}
+
                 {/* Gradient overlay */}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
                 
                 {/* Name & Age */}
                 <div className="absolute bottom-4 left-4 right-4">
@@ -163,7 +181,7 @@ const Discover = ({ user, token }) => {
                     {currentProfile.name}, {currentProfile.age}
                   </h2>
                   {currentProfile.location && (
-                    <p className="text-white/70 font-mono text-sm flex items-center gap-1 mt-1">
+                    <p className="text-white/80 font-mono text-sm flex items-center gap-1 mt-1">
                       <MapPin className="w-4 h-4" />
                       {currentProfile.location}
                     </p>
@@ -172,39 +190,27 @@ const Discover = ({ user, token }) => {
               </div>
 
               {/* Content */}
-              <div className="p-4 space-y-4">
+              <div className="p-6">
                 {/* Bio */}
                 {currentProfile.bio && (
-                  <p className="text-slate-600 font-mono text-sm mb-1">{currentProfile.bio}</p>
-                )}
-
-                {/* Chaos compatibility (backend score) */}
-                {typeof currentProfile.match_score === "number" && (
-                  <p className="text-xs font-mono text-purple-600">
-                    Chaos compatibility: {" "}
-                    {currentProfile.match_score >= 8
-                      ? "High"
-                      : currentProfile.match_score >= 4
-                      ? "Medium"
-                      : "Low"}
-                  </p>
+                  <p className="text-gray-700 font-mono text-sm mb-4">{currentProfile.bio}</p>
                 )}
 
                 {/* Red Flags */}
                 {currentProfile.red_flags && currentProfile.red_flags.length > 0 && (
-                  <div>
-                    <h3 className="text-[#FF3B30] font-bold uppercase text-sm mb-2 flex items-center gap-1">
+                  <div className="mb-4">
+                    <h3 className="font-semibold text-red-600 mb-2 flex items-center gap-1">
                       <Flag className="w-4 h-4" />
-                      RED FLAGS
+                      {t('profile.red-flags')}
                     </h3>
                     <div className="flex flex-wrap gap-2">
                       {currentProfile.red_flags.slice(0, 5).map((flag, i) => (
-                        <Badge
+                        <span
                           key={i}
-                          className="bg-red-900/30 border border-red-500/50 text-red-400 px-2 py-0.5 font-mono text-xs"
+                          className="bg-red-100 text-red-800 px-3 py-1 rounded-full text-sm font-mono"
                         >
-                          🚩 {flag}
-                        </Badge>
+                          {flag}
+                        </span>
                       ))}
                     </div>
                   </div>
@@ -212,16 +218,18 @@ const Discover = ({ user, token }) => {
 
                 {/* Negative Qualities */}
                 {currentProfile.negative_qualities && currentProfile.negative_qualities.length > 0 && (
-                  <div>
-                    <h3 className="text-[#FF00FF] font-bold uppercase text-sm mb-2">NEGATIVE QUALITIES</h3>
+                  <div className="mb-4">
+                    <h3 className="font-semibold text-orange-600 mb-2">
+                      {t('profile.bad-habits')}
+                    </h3>
                     <div className="flex flex-wrap gap-2">
                       {currentProfile.negative_qualities.slice(0, 4).map((q, i) => (
-                        <Badge
+                        <span
                           key={i}
-                          className="bg-[#FF00FF]/20 border border-[#FF00FF]/50 text-[#FF00FF] px-2 py-0.5 font-mono text-xs"
+                          className="bg-orange-100 text-orange-800 px-3 py-1 rounded-full text-sm font-mono"
                         >
-                          💀 {q}
-                        </Badge>
+                          {q}
+                        </span>
                       ))}
                     </div>
                   </div>
@@ -229,64 +237,76 @@ const Discover = ({ user, token }) => {
 
                 {/* Prompts */}
                 {currentProfile.prompts && currentProfile.prompts.length > 0 && (
-                  <div className="border-t border-white/10 pt-4">
+                  <div className="border-t pt-4">
                     {currentProfile.prompts.slice(0, 2).map((prompt, i) => (
                       <div key={i} className="mb-3">
-                        <p className="text-purple-500 font-mono text-xs mb-1">{prompt.question}</p>
-                        <p className="text-slate-700 font-mono text-sm">{prompt.answer}</p>
+                        <p className="text-purple-600 font-mono text-xs mb-1">{prompt.question}</p>
+                        <p className="text-gray-800 font-mono text-sm">{prompt.answer}</p>
                       </div>
                     ))}
                   </div>
                 )}
 
                 {/* AI Compatibility Button */}
-                <Button
-                  variant="outline"
+                <button
                   onClick={() => analyzeCompatibility(currentProfile.user_id)}
                   disabled={compatibilityLoading}
-                  className="w-full border border-purple-400 text-purple-600 hover:bg-purple-50 font-mono rounded-full"
+                  className="w-full mt-4 text-purple-600 font-semibold text-sm flex items-center justify-center gap-2 py-2 border border-purple-200 rounded-full hover:bg-purple-50 transition-colors"
                   data-testid="analyze-compatibility-btn"
                 >
                   {compatibilityLoading ? (
-                    <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                    <Loader2 className="w-4 h-4 animate-spin" />
                   ) : (
-                    <Sparkles className="w-4 h-4 mr-2" />
+                    <Sparkles className="w-4 h-4" />
                   )}
-                  ANALYZE CHAOS COMPATIBILITY
-                </Button>
+                  {showExplanation ? t('discovery.hide-why') : t('discovery.show-why')}
+                </button>
 
                 {/* Compatibility Result */}
-                {compatibility && (
-                  <div className="bg-purple-50 border border-purple-200 p-3 font-mono text-sm text-slate-800 rounded-2xl">
-                    {compatibility}
+                {showExplanation && compatibility && (
+                  <div className="mt-4 p-4 bg-purple-50 rounded-lg">
+                    <p className="text-sm text-gray-700 font-mono">{compatibility}</p>
                   </div>
                 )}
               </div>
             </div>
 
             {/* Action Buttons */}
-            <div className="flex justify-center gap-6 mt-6">
-              <Button
+            <div className="flex justify-center items-center gap-6 mt-8">
+              <button
                 onClick={() => handleSwipe("pass")}
                 disabled={swiping}
-                className="w-16 h-16 rounded-full bg-[#1a1a1a] border-2 border-red-500/50 hover:bg-red-500/20 hover:border-red-500 transition-all"
+                className="bg-gray-100 hover:bg-gray-200 w-16 h-16 rounded-full flex items-center justify-center transition shadow-lg"
                 data-testid="pass-btn"
+                title={t('discovery.pass')}
               >
-                <X className="w-8 h-8 text-red-500" />
-              </Button>
-              <Button
+                <X className="w-8 h-8 text-gray-600" />
+              </button>
+              
+              <button
                 onClick={() => handleSwipe("like")}
                 disabled={swiping}
-                className="w-16 h-16 rounded-full bg-slate-100 border border-[hsl(var(--border))] hover:bg-purple-50 hover:border-purple-500 transition-all"
+                className="bg-gradient-to-r from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 w-20 h-20 rounded-full flex items-center justify-center transition shadow-xl"
                 data-testid="like-btn"
+                title={t('discovery.like')}
               >
-                <Heart className="w-8 h-8 text-purple-500" />
-              </Button>
+                <Heart className="w-10 h-10 text-white" fill="white" />
+              </button>
+              
+              <button
+                onClick={() => handleSwipe("like")}
+                disabled={swiping}
+                className="bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 w-16 h-16 rounded-full flex items-center justify-center transition shadow-lg"
+                data-testid="chaos-like-btn"
+                title={t('discovery.chaos-like')}
+              >
+                <Zap className="w-8 h-8 text-white" fill="white" />
+              </button>
             </div>
 
             {/* Counter */}
-            <p className="text-center text-slate-500 font-mono text-sm mt-4">
-              {currentIndex + 1} / {profiles.length} disasters viewed
+            <p className="text-center text-gray-500 font-mono text-sm mt-4">
+              {currentIndex + 1} / {profiles.length} {t('discovery.disasters-viewed')}
             </p>
           </>
         )}
@@ -294,28 +314,28 @@ const Discover = ({ user, token }) => {
 
       {/* Match Modal */}
       <Dialog open={!!matchModal} onOpenChange={() => setMatchModal(null)}>
-        <DialogContent className="bg-white border border-[hsl(var(--border))] text-slate-900 max-w-md rounded-2xl">
+        <DialogContent className="bg-gradient-to-br from-purple-600 to-pink-600 border-0 text-white max-w-md rounded-2xl">
           <DialogHeader>
             <DialogTitle className="text-center">
-              <div className="text-purple-500 text-3xl md:text-4xl font-bold mb-2">It&apos;s a match!</div>
-              <p className="text-slate-600 font-mono text-sm">Two beautifully flawed people who get each other.</p>
+              <div className="text-4xl md:text-5xl font-bold mb-2">{t('discovery.its-match')}</div>
+              <p className="text-white/80 font-mono text-sm">Two beautifully flawed people who get each other.</p>
             </DialogTitle>
           </DialogHeader>
           
           {matchModal && (
             <div className="text-center py-4">
               <div className="flex justify-center items-center gap-4 mb-6">
-                <div className="w-20 h-20 rounded-full border border-[hsl(var(--border))] overflow-hidden">
+                <div className="w-24 h-24 rounded-full border-4 border-white overflow-hidden">
                   <img
-                    src={user?.picture || "https://via.placeholder.com/80"}
+                    src={user?.picture || "https://via.placeholder.com/100"}
                     alt="You"
                     className="w-full h-full object-cover"
                   />
                 </div>
-                <Heart className="w-8 h-8 text-[#FF00FF] animate-pulse" />
-                <div className="w-20 h-20 rounded-full border-2 border-[#FF00FF] overflow-hidden">
+                <Heart className="w-10 h-10 text-white animate-pulse" fill="white" />
+                <div className="w-24 h-24 rounded-full border-4 border-white overflow-hidden">
                   <img
-                    src={matchModal.matched_user?.photos?.[0] || matchModal.matched_user?.picture || "https://via.placeholder.com/80"}
+                    src={matchModal.matched_user?.photos?.[0] || matchModal.matched_user?.picture || "https://via.placeholder.com/100"}
                     alt={matchModal.matched_user?.name}
                     className="w-full h-full object-cover"
                   />
@@ -323,14 +343,14 @@ const Discover = ({ user, token }) => {
               </div>
               
               <p className="font-mono text-lg mb-6">
-                You and <span className="text-purple-500">{matchModal.matched_user?.name}</span> have matched!
+                You and <span className="font-bold">{matchModal.matched_user?.name}</span> have matched!
               </p>
 
               <div className="flex gap-3">
                 <Button
                   variant="outline"
                   onClick={() => setMatchModal(null)}
-                  className="flex-1 border border-[hsl(var(--border))] text-slate-700 hover:bg-slate-100 rounded-full"
+                  className="flex-1 bg-white/20 border-white/30 text-white hover:bg-white/30 rounded-full"
                 >
                   KEEP SWIPING
                 </Button>
@@ -339,11 +359,11 @@ const Discover = ({ user, token }) => {
                     setMatchModal(null);
                     navigate(`/chat/${matchModal.match_id}`);
                   }}
-                  className="flex-1 btn-soft bg-purple-500 text-white font-semibold"
+                  className="flex-1 bg-white text-purple-600 hover:bg-gray-100 rounded-full font-semibold"
                   data-testid="send-message-btn"
                 >
                   <MessageCircle className="w-4 h-4 mr-2" />
-                  SEND MESSAGE
+                  {t('matches.send-message')}
                 </Button>
               </div>
             </div>
