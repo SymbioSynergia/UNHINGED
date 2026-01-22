@@ -5,7 +5,7 @@ export function LanguageSwitcher() {
   const { language, setLanguage } = useLanguage();
 
   return (
-    <div className="fixed top-4 right-4 z-50 bg-white rounded-full shadow-lg p-1 flex gap-1" data-testid="language-switcher">
+    <div className="fixed bottom-4 left-4 z-50 bg-white rounded-full shadow-lg p-1 flex gap-1" data-testid="language-switcher">
       <button
         onClick={() => setLanguage('fr')}
         data-testid="lang-fr-btn"
