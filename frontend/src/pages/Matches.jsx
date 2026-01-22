@@ -1,13 +1,16 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import axios from "axios";
 import { Button } from "../components/ui/button";
-import { AlertTriangle, MessageCircle, Heart, Flag, Loader2, ArrowLeft, Users } from "lucide-react";
+import { Flame, Heart, MessageCircle, Trash2, Users, Settings, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { API } from "../App";
+import { useLanguage } from "../contexts/LanguageContext";
+import { LanguageSwitcher } from "../components/LanguageSwitcher";
 
-const Matches = ({ user, token }) => {
+const Matches = ({ token }) => {
   const navigate = useNavigate();
+  const { t } = useLanguage();
   const [matches, setMatches] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -18,6 +21,7 @@ const Matches = ({ user, token }) => {
   }, []);
 
   const fetchMatches = async () => {
+    setLoading(true);
     try {
       const response = await axios.get(`${API}/matches`, { headers });
       setMatches(response.data);
@@ -28,127 +32,163 @@ const Matches = ({ user, token }) => {
     }
   };
 
-  const formatDate = (dateString) => {
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffMs = now - date;
-    const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-    const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-
-    if (diffHours < 1) return "Just now";
-    if (diffHours < 24) return `${diffHours}h ago`;
-    if (diffDays < 7) return `${diffDays}d ago`;
-    return date.toLocaleDateString();
+  const handleUnmatch = async (matchId) => {
+    if (!confirm(t('matches.unmatch') + "?")) return;
+    
+    try {
+      await axios.delete(`${API}/matches/${matchId}`, { headers });
+      setMatches(matches.filter(m => m.match_id !== matchId));
+      toast.success("Match removed");
+    } catch (error) {
+      toast.error("Failed to unmatch");
+    }
   };
 
   return (
-    <div className="min-h-screen bg-[hsl(var(--background))] text-[hsl(var(--foreground))]">
+    <div className="min-h-screen bg-gray-50">
+      <LanguageSwitcher />
+      
       {/* Navigation */}
-      <nav className="border-b border-[hsl(var(--border))] bg-white/80 backdrop-blur">
-        <div className="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
-          <div className="flex items-center gap-4">
+      <nav className="sticky top-0 z-40 bg-gradient-to-r from-purple-600 to-pink-600 shadow-lg">
+        <div className="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center">
+          <div className="flex items-center gap-2 cursor-pointer" onClick={() => navigate("/discover")}>
+            <Flame className="w-7 h-7 text-white" />
+            <span className="text-xl font-bold text-white">UNHINGED</span>
+          </div>
+          <div className="flex items-center gap-2">
             <Button
               variant="ghost"
               size="icon"
               onClick={() => navigate("/discover")}
-              className="text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+              className="text-white hover:bg-white/20"
+              data-testid="nav-discover-btn"
             >
-              <ArrowLeft className="w-6 h-6" />
+              <Users className="w-6 h-6" />
             </Button>
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="w-6 h-6 text-purple-500" />
-              <span className="text-xl font-bold text-slate-900">Matches</span>
-            </div>
-          </div>
-          <div className="text-slate-500 font-mono text-sm">
-            {matches.length} matches
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => navigate("/settings")}
+              className="text-white hover:bg-white/20"
+              data-testid="nav-settings-btn"
+            >
+              <Settings className="w-6 h-6" />
+            </Button>
           </div>
         </div>
       </nav>
 
-      {/* Content */}
-      <div className="max-w-2xl mx-auto px-4 py-8">
+      {/* Main Content */}
+      <div className="max-w-4xl mx-auto px-4 py-8">
+        <div className="mb-8">
+          <h1 className="text-3xl font-bold text-gray-900">
+            {t('matches.title')}
+          </h1>
+          {matches.length > 0 && (
+            <p className="text-gray-600 mt-2 font-mono">
+              {matches.length} {matches.length === 1 ? 'match' : 'matches'}
+            </p>
+          )}
+        </div>
+
         {loading ? (
-          <div className="flex flex-col items-center justify-center h-[60vh]">
-            <Loader2 className="w-12 h-12 text-purple-500 animate-spin mb-4" />
-            <p className="text-slate-500 font-mono">Loading your matches...</p>
+          <div className="flex justify-center items-center h-64">
+            <Loader2 className="w-12 h-12 text-purple-600 animate-spin" />
           </div>
         ) : matches.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-[60vh] text-center">
-            <Heart className="w-16 h-16 text-purple-400 mb-4" />
-            <h2 className="text-2xl font-bold mb-2 text-slate-900">No matches yet</h2>
-            <p className="text-slate-500 font-mono mb-6 max-w-md">
-              Keep swiping in Discover to find people who can handle your red flags.
+          <div className="text-center py-16">
+            <Heart className="h-24 w-24 text-gray-300 mx-auto mb-6" />
+            <h2 className="text-2xl font-bold text-gray-900 mb-4">
+              {t('matches.no-matches')}
+            </h2>
+            <p className="text-gray-600 font-mono mb-8">
+              {t('matches.start-swiping')}
             </p>
-            <Button
-              onClick={() => navigate("/discover")}
-              className="btn-soft bg-purple-500 text-white px-6 py-2 text-sm font-semibold"
-              data-testid="back-to-discover-btn"
+            <Link
+              to="/discover"
+              className="inline-block px-8 py-3 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-full hover:from-purple-700 hover:to-pink-700 font-semibold"
+              data-testid="find-matches-btn"
             >
-              <Users className="w-5 h-5 mr-2" />
-              FIND MATCHES
-            </Button>
+              {t('matches.find-matches')}
+            </Link>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
             {matches.map((match) => (
               <div
                 key={match.match_id}
-                onClick={() => navigate(`/chat/${match.match_id}`)}
-                className="card-soft p-4 flex items-center gap-4 cursor-pointer group"
-                data-testid={`match-${match.match_id}`}
+                className="bg-white rounded-2xl shadow-lg overflow-hidden hover:shadow-xl transition-all"
+                data-testid="match-card"
               >
-                {/* Avatar */}
-                <div className="w-16 h-16 rounded-2xl border border-[hsl(var(--border))] overflow-hidden flex-shrink-0">
-                  {match.matched_user?.photos?.[0] || match.matched_user?.picture ? (
-                    <img
-                      src={match.matched_user?.photos?.[0] || match.matched_user?.picture}
-                      alt={match.matched_user?.name}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-full bg-[#1a1a1a] flex items-center justify-center">
-                      <Flag className="w-6 h-6 text-white/20" />
+                {/* Photo */}
+                <div className="relative h-64">
+                  <img
+                    src={match.matched_user?.photos?.[0] || match.matched_user?.picture || "https://via.placeholder.com/300"}
+                    alt={match.matched_user?.name}
+                    className="w-full h-full object-cover"
+                  />
+                  
+                  {/* Compatibility Badge */}
+                  {match.compatibility_score && (
+                    <div className="absolute top-4 right-4 bg-white/90 backdrop-blur px-3 py-1 rounded-full">
+                      <span className="font-bold text-purple-600">
+                        {Math.round(match.compatibility_score * 100)}%
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Unread Badge */}
+                  {match.unread_count > 0 && (
+                    <div className="absolute top-4 left-4 bg-red-500 text-white px-3 py-1 rounded-full text-sm font-bold">
+                      {match.unread_count} new
                     </div>
                   )}
                 </div>
 
                 {/* Info */}
-                <div className="flex-grow min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
-                    <h3 className="text-lg font-bold text-slate-900 truncate">
-                      {match.matched_user?.name}
-                    </h3>
-                    {match.matched_user?.age && (
-                      <span className="text-slate-500 font-mono text-sm">
-                        {match.matched_user?.age}
-                      </span>
-                    )}
-                  </div>
-                  
-                  {/* Last message or red flags preview */}
-                  {match.last_message ? (
-                    <p className="text-slate-500 font-mono text-sm truncate">
-                      {match.last_message.sender_id === user?.user_id ? "You: " : ""}
-                      {match.last_message.content}
-                    </p>
-                  ) : match.matched_user?.red_flags?.length > 0 ? (
-                    <p className="text-red-400/70 font-mono text-xs truncate">
-                      🚩 {match.matched_user.red_flags.slice(0, 2).join(" • ")}
-                    </p>
-                  ) : (
-                    <p className="text-purple-500 font-mono text-sm">
-                      Start the chaos! Send a message.
+                <div className="p-4">
+                  <h3 className="text-xl font-bold text-gray-900 mb-1">
+                    {match.matched_user?.name}, {match.matched_user?.age || "?"}
+                  </h3>
+
+                  {/* Red Flags Preview */}
+                  {match.matched_user?.red_flags && match.matched_user.red_flags.length > 0 && (
+                    <div className="flex flex-wrap gap-1 mb-3">
+                      {match.matched_user.red_flags.slice(0, 2).map((flag, i) => (
+                        <span key={i} className="text-xs bg-red-100 text-red-700 px-2 py-1 rounded-full font-mono">
+                          🚩 {flag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  {match.last_message && (
+                    <p className="text-sm text-gray-600 mb-4 truncate font-mono">
+                      {match.last_message}
                     </p>
                   )}
-                </div>
 
-                {/* Time & Action */}
-                <div className="flex flex-col items-end gap-2 flex-shrink-0">
-                  <span className="text-slate-400 font-mono text-xs">
-                    {formatDate(match.created_at)}
-                  </span>
-                  <MessageCircle className="w-5 h-5 text-purple-500 opacity-0 group-hover:opacity-100 transition-opacity" />
+                  {/* Actions */}
+                  <div className="flex gap-2">
+                    <Button
+                      onClick={() => navigate(`/chat/${match.match_id}`)}
+                      className="flex-1 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-lg hover:from-purple-700 hover:to-pink-700"
+                      data-testid="chat-btn"
+                    >
+                      <MessageCircle className="h-4 w-4 mr-2" />
+                      {t('matches.chat')}
+                    </Button>
+
+                    <Button
+                      variant="outline"
+                      onClick={() => handleUnmatch(match.match_id)}
+                      className="px-4 border-red-300 text-red-600 hover:bg-red-50"
+                      title={t('matches.unmatch')}
+                      data-testid="unmatch-btn"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
                 </div>
               </div>
             ))}
