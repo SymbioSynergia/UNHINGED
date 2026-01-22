@@ -1,18 +1,27 @@
 import { useState, useEffect, useRef } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
-import { AlertTriangle, ArrowLeft, Send, Loader2, Sparkles, Flag } from "lucide-react";
+import { Flame, Send, ArrowLeft, MoreVertical, Heart, Loader2, Sparkles, Flag, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { API } from "../App";
+import { useLanguage } from "../contexts/LanguageContext";
+import { LanguageSwitcher } from "../components/LanguageSwitcher";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../components/ui/dropdown-menu";
 
 const Chat = ({ user, token }) => {
-  const navigate = useNavigate();
   const { matchId } = useParams();
+  const navigate = useNavigate();
+  const { t } = useLanguage();
+  const [match, setMatch] = useState(null);
   const [messages, setMessages] = useState([]);
-  const [matchedUser, setMatchedUser] = useState(null);
-  const [newMessage, setNewMessage] = useState("");
+  const [messageText, setMessageText] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [generatingIcebreaker, setGeneratingIcebreaker] = useState(false);
@@ -21,31 +30,29 @@ const Chat = ({ user, token }) => {
   const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
   useEffect(() => {
-    fetchMessages();
-    fetchMatchInfo();
-    
-    // Poll for new messages every 5 seconds
-    const interval = setInterval(fetchMessages, 5000);
+    fetchMatchAndMessages();
+    const interval = setInterval(fetchMessages, 3000); // Poll every 3 seconds
     return () => clearInterval(interval);
   }, [matchId]);
 
   useEffect(() => {
-    scrollToBottom();
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  };
-
-  const fetchMatchInfo = async () => {
+  const fetchMatchAndMessages = async () => {
+    setLoading(true);
     try {
-      const response = await axios.get(`${API}/matches`, { headers });
-      const match = response.data.find(m => m.match_id === matchId);
-      if (match) {
-        setMatchedUser(match.matched_user);
-      }
+      const [matchRes, messagesRes] = await Promise.all([
+        axios.get(`${API}/matches/${matchId}`, { headers }),
+        axios.get(`${API}/matches/${matchId}/messages`, { headers })
+      ]);
+      setMatch(matchRes.data);
+      setMessages(messagesRes.data);
     } catch (error) {
-      console.error("Failed to fetch match info:", error);
+      toast.error("Failed to load chat");
+      navigate("/matches");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -54,25 +61,23 @@ const Chat = ({ user, token }) => {
       const response = await axios.get(`${API}/matches/${matchId}/messages`, { headers });
       setMessages(response.data);
     } catch (error) {
-      if (loading) toast.error("Failed to load messages");
-    } finally {
-      setLoading(false);
+      // Silent fail for polling
     }
   };
 
-  const sendMessage = async (e) => {
-    e?.preventDefault();
-    if (!newMessage.trim() || sending) return;
+  const handleSend = async (e) => {
+    e.preventDefault();
+    if (!messageText.trim() || sending) return;
 
     setSending(true);
     try {
-      const response = await axios.post(
+      await axios.post(
         `${API}/matches/${matchId}/messages`,
-        { content: newMessage },
+        { content: messageText },
         { headers }
       );
-      setMessages([...messages, response.data]);
-      setNewMessage("");
+      setMessageText("");
+      fetchMessages();
     } catch (error) {
       toast.error("Failed to send message");
     } finally {
@@ -81,203 +86,200 @@ const Chat = ({ user, token }) => {
   };
 
   const generateIcebreaker = async () => {
-    if (!matchedUser) return;
-    
     setGeneratingIcebreaker(true);
     try {
       const response = await axios.post(
-        `${API}/ai/icebreaker/${matchedUser.user_id}`,
+        `${API}/ai/icebreaker/${matchId}`,
         {},
         { headers }
       );
-      setNewMessage(response.data.icebreaker);
+      setMessageText(response.data.icebreaker);
       toast.success("AI icebreaker generated!");
     } catch (error) {
-      toast.error("AI couldn't handle the chaos");
+      toast.error("AI is also nervous about this");
     } finally {
       setGeneratingIcebreaker(false);
     }
   };
 
-  const formatTime = (dateString) => {
-    const date = new Date(dateString);
-    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const handleReport = async () => {
+    if (!confirm("Report this user for inappropriate behavior?")) return;
+    try {
+      await axios.post(
+        `${API}/report`,
+        { reported_user_id: match?.matched_user?.user_id, reason: "inappropriate_behavior" },
+        { headers }
+      );
+      toast.success("User reported. Our team will review.");
+    } catch (error) {
+      toast.error("Failed to report user");
+    }
   };
 
-  const formatDate = (dateString) => {
-    const date = new Date(dateString);
-    const today = new Date();
-    const yesterday = new Date(today);
-    yesterday.setDate(yesterday.getDate() - 1);
-
-    if (date.toDateString() === today.toDateString()) return "Today";
-    if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
-    return date.toLocaleDateString();
+  const handleBlock = async () => {
+    if (!confirm("Block this user? They won't be able to contact you anymore.")) return;
+    try {
+      await axios.post(
+        `${API}/block`,
+        { blocked_user_id: match?.matched_user?.user_id },
+        { headers }
+      );
+      toast.success("User blocked");
+      navigate("/matches");
+    } catch (error) {
+      toast.error("Failed to block user");
+    }
   };
 
-  // Group messages by date
-  const groupedMessages = messages.reduce((groups, message) => {
-    const date = formatDate(message.created_at);
-    if (!groups[date]) groups[date] = [];
-    groups[date].push(message);
-    return groups;
-  }, {});
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <Loader2 className="w-12 h-12 text-purple-600 animate-spin" />
+      </div>
+    );
+  }
 
   return (
-    <div className="min-h-screen bg-[hsl(var(--background))] text-[hsl(var(--foreground))] flex flex-col">
-      {/* Header */}
-      <header className="border-b border-[hsl(var(--border))] bg-white/80 backdrop-blur flex-shrink-0">
-        <div className="max-w-2xl mx-auto px-4 py-3 flex items-center gap-4">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => navigate("/matches")}
-            className="text-slate-600 hover:text-purple-500 hover:bg-purple-50"
-            data-testid="back-btn"
-          >
-            <ArrowLeft className="w-6 h-6" />
-          </Button>
-          
-          {matchedUser && (
-            <div className="flex items-center gap-3 flex-grow">
-              <div className="w-10 h-10 rounded-full border border-[hsl(var(--border))] overflow-hidden bg-slate-100">
-                {matchedUser.photos?.[0] || matchedUser.picture ? (
-                  <img
-                    src={matchedUser.photos?.[0] || matchedUser.picture}
-                    alt={matchedUser.name}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <div className="w-full h-full bg-slate-100 flex items-center justify-center">
-                    <Flag className="w-4 h-4 text-slate-400" />
-                  </div>
-                )}
+    <div className="min-h-screen bg-gray-50 flex flex-col">
+      <LanguageSwitcher />
+
+      {/* Chat Header */}
+      <div className="sticky top-0 z-40 bg-gradient-to-r from-purple-600 to-pink-600 shadow-lg">
+        <div className="flex items-center justify-between px-4 py-3">
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => navigate("/matches")}
+              className="p-2 hover:bg-white/20 rounded-lg transition-colors text-white"
+              data-testid="back-btn"
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </button>
+
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-white">
+                <img
+                  src={match?.matched_user?.photos?.[0] || match?.matched_user?.picture || "https://via.placeholder.com/50"}
+                  alt={match?.matched_user?.name}
+                  className="w-full h-full object-cover"
+                />
               </div>
               <div>
-                <h2 className="font-bold text-slate-900">{matchedUser.name}</h2>
-                <p className="text-slate-500 font-mono text-xs">
-                  {matchedUser.red_flags?.[0] ? `🚩 ${matchedUser.red_flags[0]}` : "Chaotic match"}
+                <h2 className="font-bold text-white">
+                  {match?.matched_user?.name}, {match?.matched_user?.age || "?"}
+                </h2>
+                <p className="text-xs text-white/70 font-mono">
+                  {t('messages.chaotic-match')}
                 </p>
               </div>
             </div>
-          )}
-        </div>
-      </header>
+          </div>
 
-      {/* Messages */}
-      <div className="flex-grow overflow-y-auto px-4 py-4">
-        <div className="max-w-2xl mx-auto">
-          {loading ? (
-            <div className="flex flex-col items-center justify-center h-full py-20">
-              <Loader2 className="w-8 h-8 text-purple-500 animate-spin mb-4" />
-              <p className="text-slate-500 font-mono text-sm">Loading your chat...</p>
-            </div>
-          ) : messages.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-20 text-center">
-              <AlertTriangle className="w-12 h-12 text-purple-400 mb-4" />
-              <h3 className="text-xl font-bold mb-2 text-slate-900">Say hi</h3>
-              <p className="text-slate-500 font-mono text-sm mb-6 max-w-sm">
-                You matched! Break the ice with something a little unhinged (or let AI help).
-              </p>
-              <Button
-                onClick={generateIcebreaker}
-                disabled={generatingIcebreaker}
-                className="btn-soft bg-purple-500 text-white px-6 py-2 text-sm font-semibold"
-                data-testid="generate-icebreaker-btn"
-              >
-                {generatingIcebreaker ? (
-                  <Loader2 className="w-4 h-4 animate-spin mr-2" />
-                ) : (
-                  <Sparkles className="w-4 h-4 mr-2" />
-                )}
-                AI ICEBREAKER
-              </Button>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {Object.entries(groupedMessages).map(([date, dateMessages]) => (
-                <div key={date}>
-                  {/* Date Separator */}
-                  <div className="flex items-center justify-center my-4">
-                    <span className="text-slate-500 font-mono text-xs bg-white px-3 py-1 border border-[hsl(var(--border))] rounded-full">
-                      {date}
-                    </span>
-                  </div>
-
-                  {/* Messages for this date */}
-                  <div className="space-y-2">
-                    {dateMessages.map((message) => {
-                      const isMe = message.sender_id === user?.user_id;
-                      return (
-                        <div
-                          key={message.message_id}
-                          className={`flex ${isMe ? "justify-end" : "justify-start"}`}
-                        >
-                          <div
-                            className={
-                              isMe
-                                ? "chat-bubble-me"
-                                : "chat-bubble-them"
-                            }
-                            data-testid={`message-${message.message_id}`}
-                          >
-                            <p className="break-words">{message.content}</p>
-                            <p className={`text-xs mt-1 ${isMe ? "text-black/60" : "text-white/40"}`}>
-                              {formatTime(message.created_at)}
-                            </p>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-              <div ref={messagesEndRef} />
-            </div>
-          )}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button className="p-2 hover:bg-white/20 rounded-lg transition-colors text-white">
+                <MoreVertical className="h-5 w-5" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuItem onClick={handleReport} className="text-orange-600">
+                <Flag className="h-4 w-4 mr-2" />
+                Report User
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={handleBlock} className="text-red-600">
+                <AlertTriangle className="h-4 w-4 mr-2" />
+                Block User
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
 
-      {/* Input */}
-      <div className="border-t border-[hsl(var(--border))] bg-white flex-shrink-0">
-        <form onSubmit={sendMessage} className="max-w-2xl mx-auto px-4 py-3">
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={generateIcebreaker}
-              disabled={generatingIcebreaker}
-              className="text-purple-500 hover:bg-purple-50 flex-shrink-0"
-              title="Generate AI icebreaker"
-              data-testid="icebreaker-btn"
-            >
-              {generatingIcebreaker ? (
-                <Loader2 className="w-5 h-5 animate-spin" />
-              ) : (
-                <Sparkles className="w-5 h-5" />
-              )}
-            </Button>
-            <Input
-              value={newMessage}
-              onChange={(e) => setNewMessage(e.target.value)}
-              placeholder="Type something unhinged..."
-              className="bg-white border border-[hsl(var(--border))] h-12 font-mono text-slate-900 placeholder:text-slate-400 rounded-full flex-grow"
-              data-testid="message-input"
-            />
-            <Button
-              type="submit"
-              disabled={sending || !newMessage.trim()}
-              className="btn-soft bg-purple-500 text-white px-4 flex-shrink-0"
-              data-testid="send-btn"
-            >
-              {sending ? (
-                <Loader2 className="w-5 h-5 animate-spin" />
-              ) : (
-                <Send className="w-5 h-5" />
-              )}
-            </Button>
+      {/* Messages */}
+      <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gradient-to-b from-purple-50 to-white">
+        {messages.length === 0 ? (
+          <div className="text-center py-12">
+            <Heart className="h-16 w-16 text-purple-300 mx-auto mb-4" />
+            <p className="text-gray-500 font-mono">
+              {t('messages.no-messages')}
+            </p>
+            <p className="text-gray-400 text-sm mt-2 font-mono">
+              {t('messages.say-hi')}
+            </p>
           </div>
+        ) : (
+          messages.map((message) => {
+            const isOwn = message.sender_id === user?.id || message.sender_id === user?.user_id;
+            return (
+              <div
+                key={message.message_id || message._id}
+                className={`flex ${isOwn ? "justify-end" : "justify-start"}`}
+              >
+                <div
+                  className={`max-w-[75%] rounded-2xl px-4 py-2 ${
+                    isOwn
+                      ? "bg-gradient-to-r from-purple-600 to-pink-600 text-white"
+                      : "bg-white text-gray-900 shadow-md"
+                  }`}
+                >
+                  <p className="font-mono text-sm">{message.content}</p>
+                  <p
+                    className={`text-xs mt-1 ${
+                      isOwn ? "text-white/70" : "text-gray-500"
+                    }`}
+                  >
+                    {new Date(message.created_at).toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit"
+                    })}
+                  </p>
+                </div>
+              </div>
+            );
+          })
+        )}
+        <div ref={messagesEndRef} />
+      </div>
+
+      {/* Input */}
+      <div className="border-t bg-white p-4 sticky bottom-0">
+        <form onSubmit={handleSend} className="flex gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={generateIcebreaker}
+            disabled={generatingIcebreaker}
+            className="px-3 border-purple-300 text-purple-600 hover:bg-purple-50"
+            title={t('messages.ai-icebreaker')}
+            data-testid="icebreaker-btn"
+          >
+            {generatingIcebreaker ? (
+              <Loader2 className="h-5 w-5 animate-spin" />
+            ) : (
+              <Sparkles className="h-5 w-5" />
+            )}
+          </Button>
+          
+          <Input
+            type="text"
+            value={messageText}
+            onChange={(e) => setMessageText(e.target.value)}
+            placeholder={t('messages.type-message')}
+            className="flex-1 px-4 py-3 border border-gray-300 rounded-full focus:ring-2 focus:ring-purple-500 focus:border-transparent font-mono"
+            data-testid="message-input"
+          />
+          
+          <Button
+            type="submit"
+            disabled={!messageText.trim() || sending}
+            className="px-6 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-full hover:from-purple-700 hover:to-pink-700 disabled:opacity-50"
+            data-testid="send-btn"
+          >
+            {sending ? (
+              <Loader2 className="h-5 w-5 animate-spin" />
+            ) : (
+              <Send className="h-5 w-5" />
+            )}
+          </Button>
         </form>
       </div>
     </div>
