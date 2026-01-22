@@ -205,24 +205,26 @@ function App() {
   const auth = useAuth();
 
   return (
-    <div className="App min-h-screen bg-[hsl(var(--background))] text-[hsl(var(--foreground))]">
-      <BrowserRouter>
-        <AppRouter auth={auth} />
-      </BrowserRouter>
-      <Toaster 
-        position="top-center"
-        toastOptions={{
-          style: {
-            background: 'hsl(222, 28%, 13%)',
-            color: 'hsl(210, 40%, 96%)',
-            borderRadius: '9999px',
-            border: '1px solid hsl(215, 25%, 22%)',
-            fontFamily: 'Space Mono, monospace',
-            boxShadow: '0 12px 30px rgba(15, 23, 42, 0.5)',
-          },
-        }}
-      />
-    </div>
+    <LanguageProvider>
+      <div className="App min-h-screen bg-[hsl(var(--background))] text-[hsl(var(--foreground))]">
+        <BrowserRouter>
+          <AppRouter auth={auth} />
+        </BrowserRouter>
+        <Toaster 
+          position="top-center"
+          toastOptions={{
+            style: {
+              background: 'hsl(222, 28%, 13%)',
+              color: 'hsl(210, 40%, 96%)',
+              borderRadius: '9999px',
+              border: '1px solid hsl(215, 25%, 22%)',
+              fontFamily: 'Space Mono, monospace',
+              boxShadow: '0 12px 30px rgba(15, 23, 42, 0.5)',
+            },
+          }}
+        />
+      </div>
+    </LanguageProvider>
   );
 }
 
